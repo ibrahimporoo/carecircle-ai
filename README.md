@@ -43,11 +43,11 @@ CareCircle AI connects all three roles on one calm, large-type platform:
 | --- | --- |
 | Dashboard | Role switcher (Seniorin / Angehörige / Partner), next-step card, today's plan with progress, upcoming appointments, weekly summary, family activity |
 | Tasks | Full CRUD via Next.js API routes: create, complete/reopen, delete, priority, assignee, due time, category, per-item sharing (privacy) |
-| AI assistant | German natural-language intent parsing (create task / question / weekly summary / escalation), time & assignee extraction, priority inference, grounded answers with sources + confidence, audit log |
+| AI assistant | German/English/Arabic natural-language intent parsing (create task / question / weekly summary / escalation), time & assignee extraction, priority inference, grounded answers with sources + confidence, audit log |
 | AI providers | Deterministic local agent by default (offline, testable). Optional OpenAI/Gemini rephrasing via env keys — the LLM may only rephrase the grounded answer, never invent facts, and never handles escalations |
 | Context search | Lexical ranking over family notes today; schema and SQL ready for pgvector semantic search |
 | Accessibility | Large type by default (18px) with a Normal/Large/Extra-large font-size control (persisted), 48px+ touch targets, high contrast, visible focus, ARIA labels |
-| Languages | Trilingual UI **and demo content** (Deutsch / English / العربية): browser-language auto-detection, manual switcher (persisted), full RTL for Arabic, localized tasks/appointments/notes/activity/weekly summary and assistant reply templates via `?lang=` / `lang` body param. Intent parsing is German; German suggestion chips work in every language |
+| Languages | Trilingual UI **and demo content** (Deutsch / English / العربية): browser-language auto-detection, manual switcher (persisted), full RTL for Arabic, localized tasks/appointments/notes/activity/weekly summary and assistant reply templates via `?lang=` / `lang` body param. Intent parsing covers German, English and Arabic (incl. Arabic-Indic digits and am/pm times); suggestion chips work in every language |
 | Onboarding | Dismissible "How CareCircle works" explainer covering daily plan/reminders, next-step guidance, family/partner sharing with per-item privacy, the assistant, topic areas and the weekly summary |
 | SEO & sharing | Rich metadata (title template, keywords, canonical), Open Graph + Twitter cards with a generated 1200×630 image, `robots.txt`, `sitemap.xml`, web app manifest, SVG favicon, and schema.org `WebApplication` JSON-LD (de/en/ar) |
 | Icons | Hand-drawn inline SVG icon set (`src/components/icons.tsx`, currentColor stroke, no icon dependency) for topics, services and section headings; decorative icons are `aria-hidden` |
@@ -165,8 +165,8 @@ npm run build
   is modelled (Prisma schema, seed, SQL) but not yet wired into the repository.
 - Context search is lexical today; semantic pgvector search is designed and
   schema-ready, not yet live.
-- The local agent parses German phrasings (not free-form speech, not yet
-  Arabic/English input); reply templates and quoted demo content are
+- The local agent parses common German, English and Arabic phrasings
+  (not free-form speech); reply templates and quoted demo content are
   localized de/en/ar, and the optional LLM only rephrases grounded answers
   in the selected language. User-created content stays in the language it
   was typed in.

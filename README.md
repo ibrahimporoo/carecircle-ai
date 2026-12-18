@@ -46,7 +46,9 @@ CareCircle AI connects all three roles on one calm, large-type platform:
 | AI assistant | German natural-language intent parsing (create task / question / weekly summary / escalation), time & assignee extraction, priority inference, grounded answers with sources + confidence, audit log |
 | AI providers | Deterministic local agent by default (offline, testable). Optional OpenAI/Gemini rephrasing via env keys — the LLM may only rephrase the grounded answer, never invent facts, and never handles escalations |
 | Context search | Lexical ranking over family notes today; schema and SQL ready for pgvector semantic search |
-| Accessibility | Large type (18px base), 48px+ touch targets, high contrast, visible focus, ARIA labels, simple German UI language |
+| Accessibility | Large type by default (18px) with a Normal/Large/Extra-large font-size control (persisted), 48px+ touch targets, high contrast, visible focus, ARIA labels |
+| Languages | Trilingual UI (Deutsch / English / العربية) with browser-language auto-detection, manual switcher (persisted) and full RTL layout for Arabic. Note: the local assistant still parses and replies in German; localizing agent replies is on the roadmap |
+| Onboarding | Dismissible "How CareCircle works" explainer covering daily plan/reminders, next-step guidance, family/partner sharing with per-item privacy, the assistant, topic areas and the weekly summary |
 | Quality | Zod validation on every API input, Vitest unit tests, ESLint, strict TypeScript, GitHub Actions CI (typecheck → lint → test → build) |
 
 ## Architecture

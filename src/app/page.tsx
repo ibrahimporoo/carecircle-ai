@@ -3,6 +3,25 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ActivityEntry, Appointment, Member, Priority, Role, Task } from "@/lib/types";
 import { DICT, LANG_LABELS, detectLang, type Lang } from "@/lib/i18n";
+import {
+  ActivityIcon,
+  BellIcon,
+  BookIcon,
+  CalendarIcon,
+  CheckIcon,
+  CompassIcon,
+  GlobeIcon,
+  HeartIcon,
+  HomeIcon,
+  ListIcon,
+  MessageIcon,
+  MusicIcon,
+  ShieldIcon,
+  SmartphoneIcon,
+  SparklesIcon,
+  SunIcon,
+  UsersIcon,
+} from "@/components/icons";
 
 interface DashboardData {
   seniorName: string;
@@ -28,7 +47,8 @@ const PRIORITY_STYLES: Record<Priority, string> = {
   HIGH: "bg-amber-100 text-amber-900",
   URGENT: "bg-red-100 text-red-900",
 };
-const TOPIC_ICONS = ["♥", "➤", "?", "⌂", "✿"];
+const TOPIC_ICONS = [UsersIcon, ActivityIcon, SmartphoneIcon, HomeIcon, MusicIcon];
+const SERVICE_ICONS = [SunIcon, CompassIcon, HeartIcon, MessageIcon, SparklesIcon, CalendarIcon];
 const CATEGORIES = ["Gesundheit", "Alltag", "Familie", "Termin", "Einkauf", "Bewegung", "Technik", "Haushalt", "Kultur"];
 
 type FontScale = "normal" | "large" | "extra";
@@ -225,12 +245,12 @@ export default function Home() {
       <header className="rounded-3xl bg-teal-900 p-6 text-white shadow-lg sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div className="max-w-2xl">
-            <p className="text-sm font-bold uppercase tracking-[0.2em] text-teal-200">CareCircle AI</p>
+            <p className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.2em] text-teal-200"><HeartIcon className="h-5 w-5" /> CareCircle AI</p>
             <h1 className="mt-2 text-4xl font-bold leading-tight sm:text-5xl">{t.greeting}, {data.seniorName}.</h1>
             <p className="mt-3 text-xl text-teal-50">{t.intro}</p>
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <div aria-label={t.language} className="flex items-center gap-1 rounded-2xl bg-white/10 p-1.5">
-                <span className="px-2 text-sm font-semibold text-teal-100">{t.language}</span>
+                <span className="flex items-center gap-1.5 px-2 text-sm font-semibold text-teal-100"><GlobeIcon className="h-5 w-5" />{t.language}</span>
                 {(["ar", "en", "de"] as Lang[]).map((l) => (
                   <button
                     key={l}
@@ -300,22 +320,25 @@ export default function Home() {
             </button>
           </div>
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {t.services.map((service) => (
+            {t.services.map((service, i) => {
+              const ServiceIcon = SERVICE_ICONS[i] ?? HeartIcon;
+              return (
               <article key={service.title} className="rounded-2xl bg-teal-50 p-4 ring-1 ring-teal-100">
-                <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-xl font-bold text-teal-900 ring-1 ring-teal-200">
-                  {service.icon}
+                <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-teal-900 ring-1 ring-teal-200">
+                  <ServiceIcon className="h-6 w-6" />
                 </span>
                 <h3 className="mt-3 text-lg font-bold">{service.title}</h3>
                 <p className="mt-1 text-stone-700">{service.text}</p>
               </article>
-            ))}
+              );
+            })}
           </div>
         </section>
       )}
 
       {nextStep && (
         <section aria-label={t.nextStep} className="mt-6 rounded-3xl border-2 border-amber-300 bg-amber-50 p-6 shadow-sm">
-          <p className="text-sm font-bold uppercase tracking-[0.18em] text-amber-800">{t.nextStep}</p>
+          <p className="flex items-center gap-2 text-sm font-bold uppercase tracking-[0.18em] text-amber-800"><BellIcon className="h-5 w-5" />{t.nextStep}</p>
           <div className="mt-2 flex flex-wrap items-center justify-between gap-4">
             <div>
               <h2 className="text-3xl font-bold">{nextStep.title}</h2>
@@ -324,32 +347,35 @@ export default function Home() {
                 {nextStep.description ? ` · ${nextStep.description}` : ""}
               </p>
             </div>
-            <button onClick={() => toggleTask(nextStep)} className="min-h-14 rounded-2xl bg-teal-800 px-6 py-3 text-lg font-bold text-white hover:bg-teal-700">
-              {t.done}
+            <button onClick={() => toggleTask(nextStep)} className="flex min-h-14 items-center gap-2 rounded-2xl bg-teal-800 px-6 py-3 text-lg font-bold text-white hover:bg-teal-700">
+              <CheckIcon className="h-6 w-6" />{t.done}
             </button>
           </div>
         </section>
       )}
 
       <nav aria-label={t.topicsLabel} className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-5">
-        {t.topics.map((topic, i) => (
+        {t.topics.map((topic, i) => {
+          const TopicIcon = TOPIC_ICONS[i] ?? HeartIcon;
+          return (
           <button
             key={topic.name}
             onClick={() => askAssistant(topic.prompt)}
             className="rounded-3xl bg-white p-4 text-start shadow-sm ring-1 ring-stone-200 transition hover:ring-teal-600"
           >
-            <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full bg-teal-100 text-xl font-bold text-teal-900">{TOPIC_ICONS[i]}</span>
+            <span aria-hidden className="flex h-11 w-11 items-center justify-center rounded-full bg-teal-100 text-teal-900"><TopicIcon className="h-6 w-6" /></span>
             <span className="mt-3 block text-lg font-bold">{topic.name}</span>
             <span className="block text-sm text-stone-600">{topic.hint}</span>
           </button>
-        ))}
+          );
+        })}
       </nav>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-5">
         <section className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200 lg:col-span-3" aria-label={t.dayPlan}>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 className="text-3xl font-bold">{t.dayPlan}</h2>
+              <h2 className="flex items-center gap-2.5 text-3xl font-bold"><ListIcon className="h-8 w-8 text-teal-800" />{t.dayPlan}</h2>
               <p className="text-stone-600">{doneCount} / {visibleTasks.length} {t.tasksDone}</p>
             </div>
             <div className="h-4 w-44 overflow-hidden rounded-full bg-stone-200" aria-label={t.progress}>
@@ -366,7 +392,7 @@ export default function Home() {
                     aria-label={`${task.status === "DONE" ? t.reopenTask : t.completeTask}: ${task.title}`}
                     className={`mt-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 text-lg font-bold ${task.status === "DONE" ? "border-teal-700 bg-teal-700 text-white" : "border-teal-700 text-teal-800"}`}
                   >
-                    {task.status === "DONE" ? "✓" : ""}
+                    {task.status === "DONE" ? <CheckIcon className="h-5 w-5" /> : null}
                   </button>
                   <div className="min-w-0 flex-1">
                     <p className={`text-xl font-bold ${task.status === "DONE" ? "text-stone-500 line-through" : ""}`}>
@@ -434,7 +460,7 @@ export default function Home() {
         </section>
 
         <section className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200 lg:col-span-2" aria-label={t.assistant}>
-          <h2 className="text-3xl font-bold">{t.assistant}</h2>
+          <h2 className="flex items-center gap-2.5 text-3xl font-bold"><MessageIcon className="h-8 w-8 text-teal-800" />{t.assistant}</h2>
           <p className="mt-1 text-stone-600">
             {t.assistantIntroBefore}<strong>{t.assistantIntroStrong}</strong>{t.assistantIntroAfter}
           </p>
@@ -479,7 +505,7 @@ export default function Home() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
         <section className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200" aria-label={t.appointments}>
-          <h2 className="text-2xl font-bold">{t.appointments}</h2>
+          <h2 className="flex items-center gap-2.5 text-2xl font-bold"><CalendarIcon className="h-7 w-7 text-teal-800" />{t.appointments}</h2>
           <ul className="mt-4 space-y-4">
             {data.appointments.map((a) => (
               <li key={a.id} className="border-s-4 border-teal-700 ps-4">
@@ -503,7 +529,7 @@ export default function Home() {
         </section>
 
         <section className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200" aria-label={t.family}>
-          <h2 className="text-2xl font-bold">{t.family}</h2>
+          <h2 className="flex items-center gap-2.5 text-2xl font-bold"><UsersIcon className="h-7 w-7 text-teal-800" />{t.family}</h2>
           <ul className="mt-4 space-y-3">
             {familyMessages.map((m, i) => (
               <li key={i} className="rounded-2xl bg-stone-50 p-4 ring-1 ring-stone-200">
@@ -543,7 +569,7 @@ export default function Home() {
         </section>
 
         <section className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-stone-200" aria-label={t.familyKnowledge}>
-          <h2 className="text-2xl font-bold">{t.familyKnowledge}</h2>
+          <h2 className="flex items-center gap-2.5 text-2xl font-bold"><BookIcon className="h-7 w-7 text-teal-800" />{t.familyKnowledge}</h2>
           <p className="mt-1 text-stone-600">{t.familyKnowledgeIntro}</p>
           <form onSubmit={searchContext} className="mt-3 flex gap-2">
             <label className="sr-only" htmlFor="context-search">{t.searchLabel}</label>
@@ -568,7 +594,7 @@ export default function Home() {
             ))}
           </ul>
           <p className="mt-6 rounded-2xl bg-stone-50 p-4 text-sm text-stone-700 ring-1 ring-stone-200">
-            <strong>{t.privacyTitle}</strong> {t.privacyText}
+            <ShieldIcon className="me-1.5 inline h-5 w-5 align-[-3px] text-teal-800" /><strong>{t.privacyTitle}</strong> {t.privacyText}
           </p>
         </section>
       </div>

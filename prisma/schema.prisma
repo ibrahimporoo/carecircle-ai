@@ -1,0 +1,138 @@
+// CareCircle AI – production data model (PostgreSQL).
+// Demo mode runs on seeded in-memory data behind the same repository
+// interface (src/lib/repository.ts); this schema is the production path.
+//
+// JSONB: Family.context / Note.context hold flexible, evolving context
+// (routines, preferences, agent memory) without schema churn.
+// pgvector: DocumentChunk.embedding stores 1536-dim embeddings for
+// semantic context search. Prisma has no native vector type yet, so the
+// field is Unsupported(...) and similarity queries use $queryRaw with the
+// <=> cosine operator (see prisma/sql/pgvector.sql).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  SENIOR
+  RELATIVE
+  PARTNER
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TaskStatus {
+  OPEN
+  DONE
+}
+
+model Family {
+  id        String   @id @default(cuid())
+  name      String
+  /// Flexible family context (JSONB): routines, preferences, agent memory.
+  context   Json     @default("{}") @db.JsonB
+  members   Member[]
+  tasks     Task[]
+  notes     Note[]
+  auditLogs AuditLog[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Member {
+  id       String @id @default(cuid())
+  familyId String
+  family   Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  name     String
+  role     Role
+  relation String
+  tasks    Task[] @relation("Assignee")
+
+  @@index([familyId, role])
+}
+
+model Task {
+  id          String     @id @default(cuid())
+  familyId    String
+  family      Family     @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  status      TaskStatus @default(OPEN)
+  priority    Priority   @default(MEDIUM)
+  category    String     @default("Alltag")
+  assigneeId  String
+  assignee    Member     @relation("Assignee", fields: [assigneeId], references: [id])
+  dueAt       DateTime
+  createdBy   String
+  /// Privacy: senior decides what family/partners may see. No monitoring.
+  shared      Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  completedAt DateTime?
+
+  @@index([familyId, dueAt])
+  @@index([assigneeId, status])
+}
+
+model Appointment {
+  id        String   @id @default(cuid())
+  familyId  String
+  title     String
+  withWhom  String
+  startsAt  DateTime
+  location  String
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([familyId, startsAt])
+}
+
+model Note {
+  id        String          @id @default(cuid())
+  familyId  String
+  family    Family          @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  title     String
+  body      String
+  tags      String[]
+  source    String
+  /// Structured context extracted from the note (JSONB).
+  context   Json            @default("{}") @db.JsonB
+  chunks    DocumentChunk[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@index([familyId])
+}
+
+model DocumentChunk {
+  id        String                       @id @default(cuid())
+  noteId    String
+  note      Note                         @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  content   String
+  /// pgvector embedding (1536 dims, e.g. text-embedding-3-small).
+  embedding Unsupported("vector(1536)")?
+  createdAt DateTime                     @default(now())
+
+  @@index([noteId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  familyId  String
+  family    Family   @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  action    String
+  actor     String
+  detail    String
+  sources   String[]
+  createdAt DateTime @default(now())
+
+  @@index([familyId, createdAt])
+}

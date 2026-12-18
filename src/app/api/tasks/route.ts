@@ -1,16 +1,11 @@
 import { NextResponse } from "next/server";
-import { createTask, getState, listTasks } from "@/lib/repository";
+import { createTask, getDashboard } from "@/lib/repository";
+import { parseLang } from "@/lib/i18n";
 import { createTaskSchema } from "@/lib/validation";
 
-export async function GET() {
-  const state = getState();
-  return NextResponse.json({
-    seniorName: state.seniorName,
-    members: state.members,
-    tasks: listTasks(),
-    appointments: state.appointments,
-    activity: state.activity.slice(0, 12),
-  });
+export async function GET(request: Request) {
+  const lang = parseLang(new URL(request.url).searchParams.get("lang"));
+  return NextResponse.json(getDashboard(lang));
 }
 
 export async function POST(request: Request) {

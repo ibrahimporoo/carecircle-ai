@@ -28,6 +28,7 @@ export const assistantRequestSchema = z.object({
   message: z.string().trim().min(2).max(1000),
   role: z.enum(["SENIOR", "RELATIVE", "PARTNER"]).default("RELATIVE"),
   actorName: z.string().trim().min(1).max(80).default("Familie"),
+  lang: z.enum(["de", "en", "ar"]).default("de"),
 });
 
 export type CreateTaskInput = z.infer<typeof createTaskSchema>;

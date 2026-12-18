@@ -1,6 +1,6 @@
-import { seedState, todayISO } from "./seed-data";
+import { localizeActivity, localizeAppointment, localizeMember, localizeNote, localizeTask, seedState, todayISO } from "./seed-data";
 import type { CreateTaskInput } from "./validation";
-import type { AuditEntry, FamilyState, Task } from "./types";
+import type { ActivityEntry, AuditEntry, FamilyNote, FamilyState, Lang, Task } from "./types";
 
 /**
  * Repository layer.
@@ -28,10 +28,30 @@ function id(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-export function listTasks(): Task[] {
-  return [...getState().tasks].sort(
-    (a, b) => a.dueDate.localeCompare(b.dueDate) || a.dueTime.localeCompare(b.dueTime),
-  );
+export function listTasks(lang: Lang = "de"): Task[] {
+  return [...getState().tasks]
+    .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.dueTime.localeCompare(b.dueTime))
+    .map((task) => localizeTask(task, lang));
+}
+
+/**
+ * Localized dashboard view. The stored state stays canonical German;
+ * only the returned copies are translated, so status/sharing and
+ * user-created content persist across language switches.
+ */
+export function getDashboard(lang: Lang = "de") {
+  const state = getState();
+  return {
+    seniorName: state.seniorName,
+    members: state.members.map((m) => localizeMember(m, lang)),
+    tasks: listTasks(lang),
+    appointments: state.appointments.map((a) => localizeAppointment(a, lang)),
+    activity: state.activity.slice(0, 12).map((a) => localizeActivity(a, lang)),
+  };
+}
+
+export function listNotes(lang: Lang = "de"): FamilyNote[] {
+  return getState().notes.map((note) => localizeNote(note, lang));
 }
 
 export function createTask(input: CreateTaskInput): Task {
@@ -54,7 +74,7 @@ export function createTask(input: CreateTaskInput): Task {
     createdAt: new Date().toISOString(),
   };
   state.tasks.push(task);
-  pushActivity(input.createdBy, `hat die Aufgabe „${task.title}“ für ${task.dueTime} Uhr angelegt.`, "task");
+  pushActivity(input.createdBy, `hat die Aufgabe „${task.title}“ für ${task.dueTime} Uhr angelegt.`, "task", { key: "taskCreated", title: task.title, time: task.dueTime });
   return task;
 }
 
@@ -65,7 +85,7 @@ export function updateTask(taskId: string, patch: Partial<Task>): Task | null {
   Object.assign(task, patch);
   if (patch.status === "DONE") {
     task.completedAt = new Date().toISOString();
-    pushActivity("Familie", `hat „${task.title}“ als erledigt markiert.`, "task");
+    pushActivity("Familie", `hat „${task.title}“ als erledigt markiert.`, "task", { key: "taskDone", title: task.title });
   }
   if (patch.status === "OPEN") task.completedAt = undefined;
   return task;
@@ -78,8 +98,13 @@ export function deleteTask(taskId: string): boolean {
   return state.tasks.length < before;
 }
 
-export function pushActivity(actor: string, text: string, kind: "task" | "note" | "agent" | "appointment" | "system") {
-  getState().activity.unshift({ id: id("act"), actor, text, at: new Date().toISOString(), kind });
+export function pushActivity(
+  actor: string,
+  text: string,
+  kind: "task" | "note" | "agent" | "appointment" | "system",
+  i18n?: ActivityEntry["i18n"],
+) {
+  getState().activity.unshift({ id: id("act"), actor, text, i18n, at: new Date().toISOString(), kind });
 }
 
 export function pushAudit(action: string, actor: string, detail: string, sources: string[]): AuditEntry {

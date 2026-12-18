@@ -50,6 +50,7 @@ export default function Home() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [contextQuery, setContextQuery] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState<string | null>(null);
   const [contextResults, setContextResults] = useState<{ note: { title: string; body: string; source: string }; score: number }[]>([]);
   const [familyMessages, setFamilyMessages] = useState<{ author: string; text: string; kind: "photo" | "message"; seedIndex?: number }[]>([
     { author: "Jonas Weber", text: "", kind: "photo", seedIndex: 0 },
@@ -92,28 +93,36 @@ export default function Home() {
     window.localStorage.setItem("carecircle-explainer-dismissed", "1");
   }
 
+  // Content (tasks, appointments, summary, activity, notes) is localized
+  // server-side via ?lang=; refetch whenever the language changes.
   const load = useCallback(async () => {
-    const [dash, sum] = await Promise.all([fetch("/api/tasks"), fetch("/api/summary")]);
+    const [dash, sum] = await Promise.all([
+      fetch(`/api/tasks?lang=${lang}`),
+      fetch(`/api/summary?lang=${lang}`),
+    ]);
     if (dash.ok) setData(await dash.json());
     if (sum.ok) setSummary((await sum.json()).summary);
-  }, []);
+  }, [lang]);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [dash, sum] = await Promise.all([fetch("/api/tasks"), fetch("/api/summary")]);
+        const [dash, sum] = await Promise.all([
+          fetch(`/api/tasks?lang=${lang}`),
+          fetch(`/api/summary?lang=${lang}`),
+        ]);
         if (cancelled) return;
         if (dash.ok) setData(await dash.json());
         if (sum.ok) setSummary((await sum.json()).summary);
       } catch {
-        if (!cancelled) setError(DICT[detectLang()].loadError);
+        if (!cancelled) setError(DICT[lang].loadError);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [lang]);
 
   const visibleTasks = useMemo(() => {
     if (!data) return [];
@@ -157,7 +166,7 @@ export default function Home() {
       body: JSON.stringify({ ...form, createdBy: ROLE_ACTORS[role] }),
     });
     if (!res.ok) {
-      setError((await res.json()).error ?? t.taskCreateError);
+      setError(t.taskCreateError);
       return;
     }
     setForm({ ...form, title: "" });
@@ -174,7 +183,7 @@ export default function Home() {
       const res = await fetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: clean, role, actorName: ROLE_ACTORS[role] }),
+        body: JSON.stringify({ message: clean, role, actorName: ROLE_ACTORS[role], lang }),
       });
       const reply = (await res.json()) as AssistantReply;
       setChat((c) => [...c, { from: "assistant", text: reply.reply, meta: reply }]);
@@ -186,11 +195,26 @@ export default function Home() {
     }
   }
 
+  const fetchContext = useCallback(
+    async (query: string) => {
+      const res = await fetch(`/api/context?q=${encodeURIComponent(query)}&lang=${lang}`);
+      if (res.ok) setContextResults((await res.json()).results);
+    },
+    [lang],
+  );
+
   async function searchContext(e: React.FormEvent) {
     e.preventDefault();
-    const res = await fetch(`/api/context?q=${encodeURIComponent(contextQuery)}`);
-    if (res.ok) setContextResults((await res.json()).results);
+    setSubmittedQuery(contextQuery);
+    fetchContext(contextQuery);
   }
+
+  useEffect(() => {
+    // Re-run the last context search in the newly selected language.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (submittedQuery !== null) fetchContext(submittedQuery);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang]);
 
   if (!data) {
     return <main className="mx-auto max-w-5xl p-10 text-xl">{t.loading}{error && <p className="mt-4 text-red-800">{error}</p>}</main>;
@@ -460,7 +484,14 @@ export default function Home() {
             {data.appointments.map((a) => (
               <li key={a.id} className="border-s-4 border-teal-700 ps-4">
                 <p className="text-lg font-bold">{a.title}</p>
-                <p className="text-stone-600">{a.date} · {a.time} · {a.withWhom}</p>
+                <p className="text-stone-600">
+                      {new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : lang === "en" ? "en-GB" : "de-DE", {
+                        weekday: "long",
+                        day: "numeric",
+                        month: "long",
+                      }).format(new Date(`${a.date}T00:00:00`))}{" "}
+                      · {a.time} · {a.withWhom}
+                    </p>
                 <p className="text-stone-600">{a.location}{a.note ? ` · ${a.note}` : ""}</p>
               </li>
             ))}

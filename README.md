@@ -8,6 +8,8 @@ PostgreSQL (JSONB + pgvector-ready), Zod and Vitest.
 > Werkstudent role in senior-care product development. Original concept and code;
 > demo data is fictional.
 
+**Live demo:** https://carecircle-ai-ecru.vercel.app
+
 ## The problem
 
 Everyday life for an older person is coordinated across many people: the senior

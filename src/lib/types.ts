@@ -1,3 +1,4 @@
+export type Lang = "de" | "en" | "ar";
 export type Role = "SENIOR" | "RELATIVE" | "PARTNER";
 export type Priority = "LOW" | "MEDIUM" | "HIGH" | "URGENT";
 export type TaskStatus = "OPEN" | "DONE";
@@ -50,10 +51,22 @@ export interface FamilyNote {
   context: Record<string, unknown>;
 }
 
+export type ActivityTextKey =
+  | "seedPlan"
+  | "seedDone"
+  | "seedVisit"
+  | "taskCreated"
+  | "taskDone"
+  | "agentTaskCreated"
+  | "escalated";
+
 export interface ActivityEntry {
   id: string;
   actor: string;
   text: string;
+  /** Structured template so the entry can be rendered in de/en/ar.
+   *  `text` remains the canonical German rendering. */
+  i18n?: { key: ActivityTextKey; title?: string; time?: string };
   at: string;
   kind: "task" | "note" | "agent" | "appointment" | "system";
 }

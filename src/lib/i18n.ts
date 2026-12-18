@@ -1,12 +1,17 @@
-import type { Priority, Role } from "@/lib/types";
+import type { Lang, Priority, Role } from "@/lib/types";
 
-export type Lang = "de" | "en" | "ar";
+export type { Lang };
 
 export const LANG_LABELS: Record<Lang, string> = {
   ar: "العربية",
   en: "English",
   de: "Deutsch",
 };
+
+/** Parse an untrusted language value (query param / request body). Invalid -> German. */
+export function parseLang(value: string | null | undefined): Lang {
+  return value === "en" || value === "ar" || value === "de" ? value : "de";
+}
 
 /** Manual choice (localStorage) wins; otherwise detect from the browser. Fallback: German. */
 export function detectLang(): Lang {

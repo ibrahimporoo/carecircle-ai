@@ -69,3 +69,56 @@ describe("context ranking and grounded answers", () => {
     expect(summary).toContain("Hausarzt-Kontrolle");
   });
 });
+
+describe("english and arabic intent parsing", () => {
+  it("creates a task from an English reminder with time and assignee", () => {
+    const parsed = parseRequest("Remind Anna tomorrow at 9 about the pharmacy prescription", state);
+    expect(parsed.intent).toBe("CREATE_TASK");
+    expect(parsed.dueTime).toBe("09:00");
+    expect(parsed.assigneeId).toBe("anna");
+    expect(parsed.priority).toBe("HIGH");
+  });
+
+  it("parses pm times in English", () => {
+    const parsed = parseRequest("Please create a task: pick up tablets at 3 pm", state);
+    expect(parsed.intent).toBe("CREATE_TASK");
+    expect(parsed.dueTime).toBe("15:00");
+  });
+
+  it("creates a task from an Arabic reminder with Arabic-Indic digits", () => {
+    const parsed = parseRequest("ذكّرني غدًا في الساعة ٩ بوصفة الصيدلية", state);
+    expect(parsed.intent).toBe("CREATE_TASK");
+    expect(parsed.dueTime).toBe("09:00");
+    expect(parsed.priority).toBe("HIGH");
+  });
+
+  it("parses Arabic evening times", () => {
+    const parsed = parseRequest("ذكّرني اليوم في الساعة ٦ مساءً بالاتصال بآنا", state);
+    expect(parsed.intent).toBe("CREATE_TASK");
+    expect(parsed.dueTime).toBe("18:00");
+  });
+
+  it("recognises English and Arabic questions and summaries", () => {
+    expect(parseRequest("When is the next doctor appointment?", state).intent).toBe("QUESTION");
+    expect(parseRequest("Give me the weekly summary", state).intent).toBe("WEEKLY_SUMMARY");
+    expect(parseRequest("متى الموعد التالي عند الطبيب؟", state).intent).toBe("QUESTION");
+    expect(parseRequest("أعطني ملخص الأسبوع", state).intent).toBe("WEEKLY_SUMMARY");
+  });
+
+  it("escalates English and Arabic emergencies and diagnosis requests", () => {
+    expect(parseRequest("Margarete has fallen and has severe pain", state).intent).toBe("ESCALATE");
+    expect(parseRequest("Can you diagnose what I have?", state).intent).toBe("ESCALATE");
+    expect(parseRequest("سقطت الجدة ولديها ألم شديد", state).intent).toBe("ESCALATE");
+    expect(parseRequest("هل يمكنك تقديم تشخيص لحالتي؟", state).intent).toBe("ESCALATE");
+    const answer = answerQuestion("سقطت الجدة ولديها ألم شديد", state, "ar");
+    expect(answer.escalated).toBe(true);
+    expect(answer.reply).toContain("112");
+  });
+
+  it("maps English and Arabic urgency words to priorities", () => {
+    expect(inferPriority("urgent, do it immediately")).toBe("URGENT");
+    expect(inferPriority("the medication is important")).toBe("HIGH");
+    expect(inferPriority("هذا عاجل")).toBe("URGENT");
+    expect(inferPriority("الدواء مهم")).toBe("HIGH");
+  });
+});

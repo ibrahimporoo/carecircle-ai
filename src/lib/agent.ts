@@ -13,8 +13,21 @@ export interface ParsedRequest {
   reason: string;
 }
 
-const URGENT_HEALTH = ["notfall", "gefallen", "sturz", "atemnot", "brustschmerz", "starke schmerzen", "blutet", "bewusstlos", "herzinfarkt", "schlaganfall", "112"];
-const DIAGNOSIS = ["diagnose", "diagnostizier", "was habe ich", "bin ich krank", "welche krankheit", "ist das gefährlich", "soll ich das medikament absetzen", "dosierung ändern"];
+const URGENT_HEALTH = [
+  "notfall", "gefallen", "sturz", "atemnot", "brustschmerz", "starke schmerzen", "blutet", "bewusstlos", "herzinfarkt", "schlaganfall", "112",
+  "emergency", "has fallen", "fell down", "can't breathe", "cannot breathe", "chest pain", "severe pain", "bleeding", "unconscious", "heart attack", "stroke",
+  "طوارئ", "سقطت", "وقعت", "ضيق تنفس", "ألم في الصدر", "ألم شديد", "آلام شديدة", "تنزف", "نزيف", "فاقدة الوعي", "أزمة قلبية", "جلطة",
+];
+const DIAGNOSIS = [
+  "diagnose", "diagnostizier", "was habe ich", "bin ich krank", "welche krankheit", "ist das gefährlich", "soll ich das medikament absetzen", "dosierung ändern",
+  "diagnos", "what do i have", "am i sick", "am i ill", "which disease", "is it dangerous", "should i stop taking", "change the dosage", "change my dosage",
+  "تشخيص", "شخّص", "شخص حالتي", "ما مرضي", "هل أنا مريضة", "هل هذا خطير", "أوقف الدواء", "أغير الجرعة", "تغيير الجرعة",
+];
+
+/** Normalise Arabic-Indic digits (٩) to ASCII so time parsing works in Arabic input. */
+function normalizeDigits(text: string): string {
+  return text.replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)));
+}
 const STOPWORDS = new Set(["der", "die", "das", "und", "oder", "ist", "sind", "was", "wann", "wer", "wie", "für", "von", "mit", "bei", "ein", "eine", "einen", "den", "dem", "des", "ich", "wir", "sie", "er", "es", "am", "im", "zu", "zum", "zur", "heute", "morgen", "bitte", "gibt", "haben", "hat", "noch", "auch", "auf", "an", "in", "um", "uhr"]);
 
 export function tokenize(text: string): string[] {
@@ -47,24 +60,42 @@ export function rankNotes(notes: FamilyNote[], query: string): { note: FamilyNot
 
 export function inferPriority(text: string): Priority {
   const t = text.toLowerCase();
-  if (/(dringend|sofort|notfall|eilig)/.test(t)) return "URGENT";
-  if (/(wichtig|medikament|tablett|rezept|arzt|blutdruck)/.test(t)) return "HIGH";
-  if (/(irgendwann|wenn zeit|nicht eilig)/.test(t)) return "LOW";
+  if (/(dringend|sofort|notfall|eilig|urgent|immediately|as soon as possible|عاجل|فورًا|فورا|حالًا|حالا)/.test(t)) return "URGENT";
+  if (/(wichtig|medikament|tablett|rezept|arzt|blutdruck|important|medication|medicine|tablet|prescription|doctor|blood pressure|مهم|دواء|أدوية|حبوب|وصفة|طبيب|ضغط الدم)/.test(t)) return "HIGH";
+  if (/(irgendwann|wenn zeit|nicht eilig|sometime|when you have time|not urgent|في أي وقت|عندما يتسع الوقت|غير عاجل)/.test(t)) return "LOW";
   return "MEDIUM";
 }
 
-function parseTime(text: string): string | undefined {
-  const colon = text.match(/(\d{1,2}):(\d{2})/);
-  if (colon) return `${colon[1].padStart(2, "0")}:${colon[2]}`;
-  const uhr = text.match(/(?:um\s*)?(\d{1,2})(?:\s*uhr|\s*h\b)/i);
-  if (uhr) {
-    const h = Number(uhr[1]);
+function parseTime(rawText: string): string | undefined {
+  const text = normalizeDigits(rawText);
+  const colon = text.match(/(\d{1,2}):(\d{2})\s*(am|pm)?/i);
+  if (colon) {
+    let h = Number(colon[1]);
+    if (colon[3]?.toLowerCase() === "pm" && h < 12) h += 12;
+    if (colon[3]?.toLowerCase() === "am" && h === 12) h = 0;
+    return `${String(h).padStart(2, "0")}:${colon[2]}`;
+  }
+  const hour =
+    text.match(/(?:um\s*|at\s*|الساعة\s*)?(\d{1,2})(?:\s*uhr|\s*h\b|\s*o'clock|\s*(am|pm)\b)/i) ??
+    text.match(/(?:um|at|الساعة)\s*(\d{1,2})\b/i);
+  if (hour) {
+    let h = Number(hour[1]);
+    const meridiem = hour[2]?.toLowerCase();
+    if (meridiem === "pm" && h < 12) h += 12;
+    if (meridiem === "am" && h === 12) h = 0;
+    if (!meridiem && /(مساءً|مساء|بعد الظهر)/.test(text) && h < 12) h += 12;
     if (h >= 0 && h <= 23) return `${String(h).padStart(2, "0")}:00`;
   }
-  if (/morgens|früh/.test(text)) return "08:00";
-  if (/mittags/.test(text)) return "12:00";
-  if (/nachmittags/.test(text)) return "15:00";
-  if (/abends/.test(text)) return "18:00";
+  const arabicHour = text.match(/الساعة\s*(\d{1,2})/);
+  if (arabicHour) {
+    let h = Number(arabicHour[1]);
+    if (/(مساءً|مساء|بعد الظهر)/.test(text) && h < 12) h += 12;
+    if (h >= 0 && h <= 23) return `${String(h).padStart(2, "0")}:00`;
+  }
+  if (/morgens|früh|in the morning|morning|صباحًا|صباحا|في الصباح/.test(text)) return "08:00";
+  if (/mittags|at noon|midday|ظهرًا|ظهرا|في الظهر/.test(text)) return "12:00";
+  if (/nachmittags|in the afternoon|afternoon|بعد الظهر|عصرًا|عصرا/.test(text)) return "15:00";
+  if (/abends|in the evening|evening|مساءً|مساء|في المساء/.test(text)) return "18:00";
   return undefined;
 }
 
@@ -75,27 +106,31 @@ function parseAssignee(text: string, state: FamilyState): string | undefined {
     const first = m.name.split(" ")[0].toLowerCase();
     if (m.role !== "PARTNER" && t.includes(first)) return m.id;
   }
-  if (/(apotheke)/.test(t)) return "apotheke";
-  if (/(pflegedienst|pflege)/.test(t)) return "pflege";
-  if (/(oma|margarete|mutter)/.test(t)) return "margarete";
+  if (/(apotheke|pharmacy|صيدلية)/.test(t)) return "apotheke";
+  if (/(pflegedienst|pflege|care service|home care|خدمة الرعاية|الرعاية المنزلية)/.test(t)) return "pflege";
+  if (/(oma|margarete|mutter|grandma|grandmother|mother|الجدة|جدتي|الأم|أمي)/.test(t)) return "margarete";
   return undefined;
 }
 
-function cleanTitle(text: string): string {
-  let title = text
+function cleanTitle(rawText: string): string {
+  let title = normalizeDigits(rawText)
     .replace(/^(bitte\s+)?(erinnere|erinnern|erstelle|erstell|lege|leg|trage|trag|füge|fuege|plane|plan)\b[^,.:;]*/i, "")
-    .replace(/\b(aufgabe|erinnerung|termin)\b/gi, "")
-    .replace(/\b(heute|morgen|dringend|sofort|bitte)\b/gi, "")
-    .replace(/(?:um\s*)?\d{1,2}(:\d{2})?\s*(uhr|h)?\b/gi, "")
+    .replace(/^(please\s+)?(remind|create|add|schedule|plan)\b[^,.:;]*/i, "")
+    .replace(/^(من فضلك\s+)?(ذكّرني|ذكرني|ذكّري|ذكري|أنشئ|انشئ|أضف|اضف|خطط)\s*/i, "")
+    .replace(/\b(aufgabe|erinnerung|termin|task|reminder|appointment)\b/gi, "")
+    .replace(/(مهمة|تذكير|موعد)/g, "")
+    .replace(/\b(heute|morgen|dringend|sofort|bitte|today|tomorrow|urgent|immediately|please)\b/gi, "")
+    .replace(/(اليوم|غدًا|غدا|بكرة|عاجل|فورًا|فورا|من فضلك)/g, "")
+    .replace(/(?:um\s*|at\s*|الساعة\s*)?\d{1,2}(:\d{2})?\s*(uhr|h|am|pm)?\b/gi, "")
     .replace(/\s+/g, " ")
     .replace(/^[\s,.:;-]+|[\s,.:;-]+$/g, "")
     .trim();
-  if (title.length < 3) title = text.trim();
+  if (title.length < 3) title = rawText.trim();
   return title.charAt(0).toUpperCase() + title.slice(1);
 }
 
 export function parseRequest(message: string, state: FamilyState): ParsedRequest {
-  const t = message.toLowerCase();
+  const t = normalizeDigits(message.toLowerCase());
   const priority = inferPriority(message);
 
   if (URGENT_HEALTH.some((k) => t.includes(k))) {
@@ -104,24 +139,27 @@ export function parseRequest(message: string, state: FamilyState): ParsedRequest
   if (DIAGNOSIS.some((k) => t.includes(k))) {
     return { intent: "ESCALATE", priority: "HIGH", reason: "Medizinische Diagnose ist nicht erlaubt – an Arzt/Familie verweisen." };
   }
-  if (/(zusammenfassung|wochenüberblick|wochenbericht|wie war die woche|überblick)/.test(t)) {
+  if (/(zusammenfassung|wochenüberblick|wochenbericht|wie war die woche|überblick|weekly summary|week summary|summary of the week|how was the week|ملخص الأسبوع|ملخص الاسبوع|كيف كان الأسبوع|كيف كان الاسبوع|نظرة على الأسبوع)/.test(t)) {
     return { intent: "WEEKLY_SUMMARY", priority, reason: "Wochenzusammenfassung angefragt." };
   }
   const wantsTask =
     /(erinnere|erinnerung|aufgabe|erstelle|lege an|trage ein|plane|kaufen|abholen|anrufen|besorgen|mitbringen)/.test(t) ||
-    (/\bum\s*\d{1,2}/.test(t) && /(soll|muss|bitte)/.test(t));
+    /(remind|reminder|create a task|add a task|schedule|buy|pick up|call|bring)/.test(t) ||
+    /(ذكّرني|ذكرني|ذكّري|ذكري|تذكير|مهمة|أنشئ|انشئ|أضف|اضف|اشتري|اشترِ|أحضر|احضر|اتصل|اجلب)/.test(t) ||
+    (/\b(um|at)\s*\d{1,2}/.test(t) && /(soll|muss|bitte|please|should)/.test(t)) ||
+    (/الساعة\s*\d{1,2}/.test(t) && /(من فضلك|لازم|يجب)/.test(t));
   if (wantsTask) {
     return {
       intent: "CREATE_TASK",
       title: cleanTitle(message),
       dueTime: parseTime(t) ?? "10:00",
-      dueDate: t.includes("morgen") ? todayISO(1) : todayISO(),
+      dueDate: /(morgen|tomorrow|غدًا|غدا|بكرة)/.test(t) ? todayISO(1) : todayISO(),
       assigneeId: parseAssignee(t, state) ?? "anna",
       priority,
       reason: "Aufgaben-Erstellung aus natürlicher Sprache erkannt.",
     };
   }
-  if (/(was|wann|wer|wie|welche|wo|gibt es|\?)/.test(t)) {
+  if (/(was|wann|wer|wie|welche|wo|gibt es|what|when|who|how|which|where|is there|are there|ماذا|متى|من|كيف|أي|أين|هل|\?|؟)/.test(t)) {
     return { intent: "QUESTION", priority, reason: "Frage an den Familienkontext erkannt." };
   }
   return { intent: "SMALLTALK", priority, reason: "Kein klarer Auftrag erkannt." };
@@ -242,9 +280,10 @@ const ANSWER_TEXT: Record<
 
 /** Deterministic, grounded answer used when no LLM key is configured,
  *  and as the safety layer in front of any LLM provider.
- *  Intent parsing is German; reply templates and quoted seed content are
- *  rendered in `lang`. Ranking matches against German + localized text,
- *  so German suggestion chips keep working in every UI language. */
+ *  Intent parsing covers German, English and Arabic phrasings; reply
+ *  templates and quoted seed content are rendered in `lang`. Ranking
+ *  matches against German + localized text, so suggestion chips keep
+ *  working in every UI language. */
 export function answerQuestion(message: string, state: FamilyState, lang: Lang = "de"): AgentAnswer {
   const text = ANSWER_TEXT[lang];
   const parsed = parseRequest(message, state);
@@ -277,7 +316,7 @@ export function answerQuestion(message: string, state: FamilyState, lang: Lang =
     .map(({ note, score }) => ({ note: localizeNote(state.notes.find((n) => n.id === note.id) ?? note, lang), score }));
   const t = message.toLowerCase();
   const relevantTasks = state.tasks.filter((task) => tokenize(message).some((term) => task.title.toLowerCase().includes(term)));
-  const relevantAppointments = state.appointments.filter((a) => tokenize(message).some((term) => `${a.title} ${a.withWhom}`.toLowerCase().includes(term)) || /termin|arzt/.test(t));
+  const relevantAppointments = state.appointments.filter((a) => tokenize(message).some((term) => `${a.title} ${a.withWhom}`.toLowerCase().includes(term)) || /termin|arzt|appointment|doctor|موعد|طبيب/.test(t));
 
   const parts: string[] = [];
   if (ranked.length) parts.push(ranked[0].note.body);

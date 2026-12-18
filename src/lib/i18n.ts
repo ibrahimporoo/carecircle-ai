@@ -49,7 +49,7 @@ export interface Dict {
   explainerTitle: string;
   explainerIntro: string;
   dismiss: string;
-  services: { icon: string; title: string; text: string }[];
+  services: { title: string; text: string }[];
   nextStep: string;
   todayAt: string;
   responsible: string;
@@ -141,17 +141,17 @@ export const DICT: Record<Lang, Dict> = {
       "CareCircle verbindet Seniorinnen und Senioren, ihre Familie und Partner wie Pflegedienst oder Apotheke – ruhig, groß geschrieben und in einfacher Sprache.",
     dismiss: "Verstanden, ausblenden",
     services: [
-      { icon: "☀", title: "Tagesplan & Erinnerungen", text: "Medikamente, Termine und Geburtstage an einem Ort – nichts geht verloren." },
-      { icon: "➤", title: "Ein nächster Schritt", text: "Statt langer Listen zeigt CareCircle immer nur, was jetzt als Nächstes ansteht." },
-      { icon: "♥", title: "Familie & Partner", text: "Fotos, Nachrichten und Aufgaben teilen – Sie entscheiden pro Eintrag, wer was sieht. Keine Überwachung." },
-      { icon: "✎", title: "Assistent in einfacher Sprache", text: "Aufgaben per Text anlegen, Antworten aus den Familiennotizen mit Quellen – und im Notfall sofort an Menschen weiterleiten." },
-      { icon: "✿", title: "Themen für jeden Tag", text: "Familie, Bewegung, Technik, Haushalt und Kultur – ein Tipp genügt, der Assistent hilft weiter." },
-      { icon: "▦", title: "Wochenüberblick", text: "Eine kurze Zusammenfassung der Woche für Sie und Ihre Familie." },
+      { title: "Tagesplan & Erinnerungen", text: "Medikamente, Termine und Geburtstage an einem Ort – nichts geht verloren." },
+      { title: "Ein nächster Schritt", text: "Statt langer Listen zeigt CareCircle immer nur, was jetzt als Nächstes ansteht." },
+      { title: "Familie & Partner", text: "Fotos, Nachrichten und Aufgaben teilen – Sie entscheiden pro Eintrag, wer was sieht. Keine Überwachung." },
+      { title: "Assistent in einfacher Sprache", text: "Aufgaben per Text anlegen, Antworten aus den Familiennotizen mit Quellen – und im Notfall sofort an Menschen weiterleiten." },
+      { title: "Themen für jeden Tag", text: "Familie, Bewegung, Technik, Haushalt und Kultur – ein Tipp genügt, der Assistent hilft weiter." },
+      { title: "Wochenüberblick", text: "Eine kurze Zusammenfassung der Woche für Sie und Ihre Familie." },
     ],
     nextStep: "Ihr nächster Schritt",
     todayAt: "Heute um",
     responsible: "zuständig",
-    done: "Erledigt ✓",
+    done: "Erledigt",
     topicsLabel: "Themenbereiche",
     topics: [
       { name: "Familie", hint: "Fotos, Nachrichten, Anrufe", prompt: "Wann ist der Videoanruf mit den Enkeln?" },
@@ -257,17 +257,17 @@ export const DICT: Record<Lang, Dict> = {
       "CareCircle connects seniors, their family and partners such as a care service or pharmacy – calm, in large type and plain language.",
     dismiss: "Got it, hide this",
     services: [
-      { icon: "☀", title: "Daily plan & reminders", text: "Medication, appointments and birthdays in one place – nothing gets lost." },
-      { icon: "➤", title: "One next step", text: "Instead of long lists, CareCircle always shows only what comes next." },
-      { icon: "♥", title: "Family & partners", text: "Share photos, messages and tasks – you decide for each item who sees it. No monitoring." },
-      { icon: "✎", title: "Assistant in plain language", text: "Create tasks by text, get answers from family notes with sources – and in an emergency it alerts people right away." },
-      { icon: "✿", title: "Topics for every day", text: "Family, movement, technology, household and culture – one tap and the assistant helps." },
-      { icon: "▦", title: "Weekly summary", text: "A short summary of the week for you and your family." },
+      { title: "Daily plan & reminders", text: "Medication, appointments and birthdays in one place – nothing gets lost." },
+      { title: "One next step", text: "Instead of long lists, CareCircle always shows only what comes next." },
+      { title: "Family & partners", text: "Share photos, messages and tasks – you decide for each item who sees it. No monitoring." },
+      { title: "Assistant in plain language", text: "Create tasks by text, get answers from family notes with sources – and in an emergency it alerts people right away." },
+      { title: "Topics for every day", text: "Family, movement, technology, household and culture – one tap and the assistant helps." },
+      { title: "Weekly summary", text: "A short summary of the week for you and your family." },
     ],
     nextStep: "Your next step",
     todayAt: "Today at",
     responsible: "responsible",
-    done: "Done ✓",
+    done: "Done",
     topicsLabel: "Topic areas",
     topics: [
       { name: "Family", hint: "Photos, messages, calls", prompt: "Wann ist der Videoanruf mit den Enkeln?" },
@@ -373,17 +373,17 @@ export const DICT: Record<Lang, Dict> = {
       "يربط CareCircle كبار السن بعائلاتهم وشركائهم مثل خدمة الرعاية أو الصيدلية – بهدوء، وبخط كبير، وبلغة بسيطة.",
     dismiss: "فهمت، إخفاء",
     services: [
-      { icon: "☀", title: "خطة اليوم والتذكيرات", text: "الأدوية والمواعيد وأعياد الميلاد في مكان واحد – لا يضيع شيء." },
-      { icon: "➤", title: "خطوة تالية واحدة", text: "بدل القوائم الطويلة، يعرض CareCircle دائمًا ما يأتي الآن فقط." },
-      { icon: "♥", title: "العائلة والشركاء", text: "شارك الصور والرسائل والمهام – وأنت تقرر لكل عنصر من يراه. لا توجد مراقبة." },
-      { icon: "✎", title: "مساعد بلغة بسيطة", text: "أنشئ المهام بالكتابة، واحصل على إجابات من ملاحظات العائلة مع المصادر – وفي الطوارئ يتواصل مع البشر فورًا." },
-      { icon: "✿", title: "موضوعات لكل يوم", text: "العائلة والحركة والتقنية والمنزل والثقافة – ضغطة واحدة والمساعد يساعدك." },
-      { icon: "▦", title: "ملخص الأسبوع", text: "ملخص قصير للأسبوع لك ولعائلتك." },
+      { title: "خطة اليوم والتذكيرات", text: "الأدوية والمواعيد وأعياد الميلاد في مكان واحد – لا يضيع شيء." },
+      { title: "خطوة تالية واحدة", text: "بدل القوائم الطويلة، يعرض CareCircle دائمًا ما يأتي الآن فقط." },
+      { title: "العائلة والشركاء", text: "شارك الصور والرسائل والمهام – وأنت تقرر لكل عنصر من يراه. لا توجد مراقبة." },
+      { title: "مساعد بلغة بسيطة", text: "أنشئ المهام بالكتابة، واحصل على إجابات من ملاحظات العائلة مع المصادر – وفي الطوارئ يتواصل مع البشر فورًا." },
+      { title: "موضوعات لكل يوم", text: "العائلة والحركة والتقنية والمنزل والثقافة – ضغطة واحدة والمساعد يساعدك." },
+      { title: "ملخص الأسبوع", text: "ملخص قصير للأسبوع لك ولعائلتك." },
     ],
     nextStep: "خطوتك التالية",
     todayAt: "اليوم في الساعة",
     responsible: "المسؤول",
-    done: "تم ✓",
+    done: "تم",
     topicsLabel: "الموضوعات",
     topics: [
       { name: "العائلة", hint: "صور ورسائل ومكالمات", prompt: "Wann ist der Videoanruf mit den Enkeln?" },

@@ -47,8 +47,10 @@ CareCircle AI connects all three roles on one calm, large-type platform:
 | AI providers | Deterministic local agent by default (offline, testable). Optional OpenAI/Gemini rephrasing via env keys — the LLM may only rephrase the grounded answer, never invent facts, and never handles escalations |
 | Context search | Lexical ranking over family notes today; schema and SQL ready for pgvector semantic search |
 | Accessibility | Large type by default (18px) with a Normal/Large/Extra-large font-size control (persisted), 48px+ touch targets, high contrast, visible focus, ARIA labels |
-| Languages | Trilingual UI (Deutsch / English / العربية) with browser-language auto-detection, manual switcher (persisted) and full RTL layout for Arabic. Note: the local assistant still parses and replies in German; localizing agent replies is on the roadmap |
+| Languages | Trilingual UI **and demo content** (Deutsch / English / العربية): browser-language auto-detection, manual switcher (persisted), full RTL for Arabic, localized tasks/appointments/notes/activity/weekly summary and assistant reply templates via `?lang=` / `lang` body param. Intent parsing is German; German suggestion chips work in every language |
 | Onboarding | Dismissible "How CareCircle works" explainer covering daily plan/reminders, next-step guidance, family/partner sharing with per-item privacy, the assistant, topic areas and the weekly summary |
+| SEO & sharing | Rich metadata (title template, keywords, canonical), Open Graph + Twitter cards with a generated 1200×630 image, `robots.txt`, `sitemap.xml`, web app manifest, SVG favicon, and schema.org `WebApplication` JSON-LD (de/en/ar) |
+| Icons | Hand-drawn inline SVG icon set (`src/components/icons.tsx`, currentColor stroke, no icon dependency) for topics, services and section headings; decorative icons are `aria-hidden` |
 | Quality | Zod validation on every API input, Vitest unit tests, ESLint, strict TypeScript, GitHub Actions CI (typecheck → lint → test → build) |
 
 ## Architecture
@@ -163,8 +165,11 @@ npm run build
   is modelled (Prisma schema, seed, SQL) but not yet wired into the repository.
 - Context search is lexical today; semantic pgvector search is designed and
   schema-ready, not yet live.
-- The local agent understands common German phrasings, not free-form speech;
-  the optional LLM only rephrases grounded answers.
+- The local agent parses German phrasings (not free-form speech, not yet
+  Arabic/English input); reply templates and quoted demo content are
+  localized de/en/ar, and the optional LLM only rephrases grounded answers
+  in the selected language. User-created content stays in the language it
+  was typed in.
 - No authentication yet — the role switcher demonstrates the privacy model,
   it does not enforce it against a malicious client.
 - This is a portfolio project, not a medical product. It must never be used

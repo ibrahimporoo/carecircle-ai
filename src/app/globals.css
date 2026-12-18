@@ -4,10 +4,15 @@
   --font-sans: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
 }
 
+html {
+  /* Default "Large" for senior readability; user can switch to 16px/21px in the header. */
+  font-size: 18px;
+}
+
 body {
   background: #f6f3ec;
   color: #1d2a2e;
-  font-size: 18px;
+  font-size: 1rem;
   line-height: 1.55;
 }
 

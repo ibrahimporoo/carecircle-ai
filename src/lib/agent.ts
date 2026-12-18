@@ -1,5 +1,5 @@
-import { todayISO } from "./seed-data";
-import type { FamilyNote, FamilyState, Priority } from "./types";
+import { localizeAppointment, localizeNote, localizeTask, todayISO } from "./seed-data";
+import type { FamilyNote, FamilyState, Lang, Priority } from "./types";
 
 export type Intent = "CREATE_TASK" | "QUESTION" | "WEEKLY_SUMMARY" | "ESCALATE" | "SMALLTALK";
 
@@ -20,7 +20,7 @@ const STOPWORDS = new Set(["der", "die", "das", "und", "oder", "ist", "sind", "w
 export function tokenize(text: string): string[] {
   return text
     .toLowerCase()
-    .replace(/[^a-zäöüß0-9\s-]/g, " ")
+    .replace(/[^a-zäöüß0-9\u0600-\u06FF\s-]/g, " ")
     .split(/\s+/)
     .filter((w) => w.length > 2 && !STOPWORDS.has(w));
 }
@@ -127,17 +127,58 @@ export function parseRequest(message: string, state: FamilyState): ParsedRequest
   return { intent: "SMALLTALK", priority, reason: "Kein klarer Auftrag erkannt." };
 }
 
-export function weeklySummary(state: FamilyState): string {
+const SUMMARY_TEXT: Record<
+  Lang,
+  {
+    overview: (name: string, done: number, open: number) => string;
+    important: (items: string) => string;
+    next: (title: string, withWhom: string, date: string, time: string, location: string) => string;
+    mood: string;
+  }
+> = {
+  de: {
+    overview: (name, done, open) => `Wochenüberblick für ${name}: ${done} Aufgabe(n) erledigt, ${open} noch offen.`,
+    important: (items) => `Wichtig offen: ${items}.`,
+    next: (title, withWhom, date, time, location) => `Nächster Termin: ${title} mit ${withWhom} am ${date} um ${time} Uhr (${location}).`,
+    mood: "Stimmung: Der Tagesrhythmus mit Spaziergang und Familienanrufen bleibt stabil eingeplant.",
+  },
+  en: {
+    overview: (name, done, open) => `Weekly overview for ${name}: ${done} task(s) done, ${open} still open.`,
+    important: (items) => `Important and still open: ${items}.`,
+    next: (title, withWhom, date, time, location) => `Next appointment: ${title} with ${withWhom} on ${date} at ${time} (${location}).`,
+    mood: "Mood: the daily rhythm with a walk and family calls stays steadily planned.",
+  },
+  ar: {
+    overview: (name, done, open) => `نظرة على أسبوع ${name}: أُنجزت ${done} مهمة، وما زالت ${open} مفتوحة.`,
+    important: (items) => `مهام مهمة ما زالت مفتوحة: ${items}.`,
+    next: (title, withWhom, date, time, location) => `الموعد التالي: ${title} مع ${withWhom} في ${date} في الساعة ${time} (${location}).`,
+    mood: "الأجواء: إيقاع اليوم مع النزهة ومكالمات العائلة ما زال مخططًا بثبات.",
+  },
+};
+
+const LOCALES: Record<Lang, string> = { de: "de-DE", en: "en-GB", ar: "ar-EG" };
+
+export function formatDate(isoDate: string, lang: Lang): string {
+  const date = new Date(`${isoDate}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return isoDate;
+  return new Intl.DateTimeFormat(LOCALES[lang], { weekday: "long", day: "numeric", month: "long" }).format(date);
+}
+
+export function weeklySummary(state: FamilyState, lang: Lang = "de"): string {
+  const text = SUMMARY_TEXT[lang];
   const done = state.tasks.filter((x) => x.status === "DONE");
   const open = state.tasks.filter((x) => x.status === "OPEN");
   const important = open.filter((x) => x.priority === "HIGH" || x.priority === "URGENT");
   const next = [...state.appointments].sort((a, b) => a.date.localeCompare(b.date))[0];
-  const lines = [
-    `Wochenüberblick für ${state.seniorName}: ${done.length} Aufgabe(n) erledigt, ${open.length} noch offen.`,
-  ];
-  if (important.length) lines.push(`Wichtig offen: ${important.map((x) => `${x.title} (${x.dueTime} Uhr)`).join(", ")}.`);
-  if (next) lines.push(`Nächster Termin: ${next.title} mit ${next.withWhom} am ${next.date} um ${next.time} Uhr (${next.location}).`);
-  lines.push("Stimmung: Der Tagesrhythmus mit Spaziergang und Familienanrufen bleibt stabil eingeplant.");
+  const lines = [text.overview(state.seniorName, done.length, open.length)];
+  if (important.length) {
+    lines.push(text.important(important.map((x) => `${localizeTask(x, lang).title} (${x.dueTime})`).join(", ")));
+  }
+  if (next) {
+    const a = localizeAppointment(next, lang);
+    lines.push(text.next(a.title, a.withWhom, formatDate(a.date, lang), a.time, a.location));
+  }
+  lines.push(text.mood);
   return lines.join(" ");
 }
 
@@ -149,24 +190,91 @@ export interface AgentAnswer {
   escalated: boolean;
 }
 
+const ANSWER_TEXT: Record<
+  Lang,
+  {
+    escalation: string;
+    summarySource: { title: string; source: string };
+    appointment: (title: string, withWhom: string, date: string, time: string, location: string, note?: string) => string;
+    openTask: (items: string) => string;
+    done: string;
+    open: string;
+    unknown: string;
+  }
+> = {
+  de: {
+    escalation:
+      "Das klingt wichtig und gehört in menschliche Hände. Ich stelle keine medizinische Diagnose. Bitte rufe jetzt Anna oder den Pflegedienst Sonnenschein an – im akuten Notfall die 112. Ich habe den Vorgang im Protokoll vermerkt.",
+    summarySource: { title: "Aufgaben & Termine", source: "CareCircle Tagesplan" },
+    appointment: (title, withWhom, date, time, location, note) =>
+      `Passender Termin: ${title} mit ${withWhom} am ${date} um ${time} Uhr, ${location}.${note ? ` Hinweis: ${note}` : ""}`,
+    openTask: (items) => `Offene Aufgabe dazu: ${items}.`,
+    done: "erledigt",
+    open: "offen",
+    unknown:
+      "Dazu habe ich in den Familiennotizen nichts Verlässliches gefunden. Ich erfinde nichts dazu – bitte ergänzt die Information als Notiz oder fragt Anna direkt.",
+  },
+  en: {
+    escalation:
+      "That sounds important and belongs in human hands. I do not make medical diagnoses. Please call Anna or the Sonnenschein care service now – in an acute emergency, call 112. I have noted this in the log.",
+    summarySource: { title: "Tasks & appointments", source: "CareCircle daily plan" },
+    appointment: (title, withWhom, date, time, location, note) =>
+      `Matching appointment: ${title} with ${withWhom} on ${date} at ${time}, ${location}.${note ? ` Note: ${note}` : ""}`,
+    openTask: (items) => `Related open task: ${items}.`,
+    done: "done",
+    open: "open",
+    unknown:
+      "I found nothing reliable about that in the family notes. I will not invent anything – please add the information as a note or ask Anna directly.",
+  },
+  ar: {
+    escalation:
+      "يبدو هذا مهمًا ويحتاج إلى تدخل بشري. أنا لا أقدّم أي تشخيص طبي. اتصلوا الآن بآنا أو بخدمة الرعاية «زوننشاين» – وفي الطوارئ الحادة اتصلوا بـ112. لقد سجّلت الأمر في السجل.",
+    summarySource: { title: "المهام والمواعيد", source: "خطة CareCircle اليومية" },
+    appointment: (title, withWhom, date, time, location, note) =>
+      `الموعد المناسب: ${title} مع ${withWhom} في ${date} في الساعة ${time}، ${location}.${note ? ` ملاحظة: ${note}` : ""}`,
+    openTask: (items) => `المهمة المفتوحة المرتبطة: ${items}.`,
+    done: "منجزة",
+    open: "مفتوحة",
+    unknown:
+      "لم أجد شيئًا موثوقًا عن ذلك في ملاحظات العائلة. لن أخترع شيئًا – أضيفوا المعلومة كملاحظة أو اسألوا آنا مباشرة.",
+  },
+};
+
 /** Deterministic, grounded answer used when no LLM key is configured,
- *  and as the safety layer in front of any LLM provider. */
-export function answerQuestion(message: string, state: FamilyState): AgentAnswer {
+ *  and as the safety layer in front of any LLM provider.
+ *  Intent parsing is German; reply templates and quoted seed content are
+ *  rendered in `lang`. Ranking matches against German + localized text,
+ *  so German suggestion chips keep working in every UI language. */
+export function answerQuestion(message: string, state: FamilyState, lang: Lang = "de"): AgentAnswer {
+  const text = ANSWER_TEXT[lang];
   const parsed = parseRequest(message, state);
   if (parsed.intent === "ESCALATE") {
+    const emergency = state.notes.find((n) => n.id === "n4");
+    const localized = emergency ? localizeNote(emergency, lang) : undefined;
     return {
       intent: "ESCALATE",
-      reply:
-        "Das klingt wichtig und gehört in menschliche Hände. Ich stelle keine medizinische Diagnose. Bitte rufe jetzt Anna oder den Pflegedienst Sonnenschein an – im akuten Notfall die 112. Ich habe den Vorgang im Protokoll vermerkt.",
+      reply: text.escalation,
       confidence: 1,
-      sources: [{ title: "Notfallkontakte", source: "Familiennotiz von Anna" }],
+      sources: localized ? [{ title: localized.title, source: localized.source }] : [],
       escalated: true,
     };
   }
   if (parsed.intent === "WEEKLY_SUMMARY") {
-    return { intent: parsed.intent, reply: weeklySummary(state), confidence: 0.95, sources: [{ title: "Aufgaben & Termine", source: "CareCircle Tagesplan" }], escalated: false };
+    return { intent: parsed.intent, reply: weeklySummary(state, lang), confidence: 0.95, sources: [text.summarySource], escalated: false };
   }
-  const ranked = rankNotes(state.notes, message).slice(0, 3);
+  // Rank against merged German + localized note text; render localized copies.
+  const mergedNotes = state.notes.map((note) => {
+    const localized = localizeNote(note, lang);
+    return {
+      ...note,
+      title: `${note.title} ${localized.title}`,
+      body: `${note.body} ${localized.body}`,
+      tags: [...note.tags, ...localized.tags],
+    };
+  });
+  const ranked = rankNotes(mergedNotes, message)
+    .slice(0, 3)
+    .map(({ note, score }) => ({ note: localizeNote(state.notes.find((n) => n.id === note.id) ?? note, lang), score }));
   const t = message.toLowerCase();
   const relevantTasks = state.tasks.filter((task) => tokenize(message).some((term) => task.title.toLowerCase().includes(term)));
   const relevantAppointments = state.appointments.filter((a) => tokenize(message).some((term) => `${a.title} ${a.withWhom}`.toLowerCase().includes(term)) || /termin|arzt/.test(t));
@@ -174,20 +282,20 @@ export function answerQuestion(message: string, state: FamilyState): AgentAnswer
   const parts: string[] = [];
   if (ranked.length) parts.push(ranked[0].note.body);
   if (relevantAppointments.length) {
-    const a = relevantAppointments[0];
-    parts.push(`Passender Termin: ${a.title} mit ${a.withWhom} am ${a.date} um ${a.time} Uhr, ${a.location}.${a.note ? ` Hinweis: ${a.note}` : ""}`);
+    const a = localizeAppointment(relevantAppointments[0], lang);
+    parts.push(text.appointment(a.title, a.withWhom, formatDate(a.date, lang), a.time, a.location, a.note));
   }
   if (relevantTasks.length) {
-    parts.push(`Offene Aufgabe dazu: ${relevantTasks.map((x) => `${x.title} (${x.dueTime} Uhr, ${x.status === "DONE" ? "erledigt" : "offen"})`).join(", ")}.`);
+    parts.push(
+      text.openTask(
+        relevantTasks
+          .map((x) => `${localizeTask(x, lang).title} (${x.dueTime}, ${x.status === "DONE" ? text.done : text.open})`)
+          .join(", "),
+      ),
+    );
   }
   if (!parts.length) {
-    return {
-      intent: "QUESTION",
-      reply: "Dazu habe ich in den Familiennotizen nichts Verlässliches gefunden. Ich erfinde nichts dazu – bitte ergänzt die Information als Notiz oder fragt Anna direkt.",
-      confidence: 0.25,
-      sources: [],
-      escalated: false,
-    };
+    return { intent: "QUESTION", reply: text.unknown, confidence: 0.25, sources: [], escalated: false };
   }
   const topScore = ranked[0]?.score ?? 0;
   return {
